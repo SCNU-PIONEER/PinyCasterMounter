@@ -1,9 +1,9 @@
-# 滑模变结构控制 v1.0
+# 滑模变结构控制 v2.0
 
 ## 说明
 滑动模态控制（Sliding Mode Control.SMC），又称变结构控制（Variable Structure Control.VSC），是一种特殊的非线性控制，其非线性表现为控制的不连续性，这种控制策略与其他控制的不同之处在于系统的“结构”并不固定，而是可以在动态过程中，根据系统当前的状态（如偏差及其各阶导数等），有目的地不断变化，迫使系统按照预定“滑动模态”的状态轨迹运动。
 
-目前上车的这一版代码是用的一个非常简单的仅用位移误差去做的控制器，但意外地好用。截止至7.21，就目前调过的两辆车——26区域赛英雄和牢全来看，该控制器在大转动惯量的情况不论是在参数整定的复杂度还是控制效果都是优于小转动惯量系统的，相比于pid双环控制器，这套滑模控制器需要整定的参数非常少：①c滑模相平面斜率②epsilon滑模等速趋近参数③k指数趋近参数。但它也有明显的缺点，一旦参数整定得不好，那么就会非常非常得抖，抖震几乎是滑模控制器的一大特性，建议是在结果输出的时候加上滤波。
+目前上车的这一版代码是用的一个非常简单的仅用位移误差去做的控制器，但意外地好用。截止至7.21，就目前调过的两辆车——26区域赛英雄和牢全来看，该控制器在大转动惯量的情况不论是在参数整定的复杂度还是控制效果都是优于小转动惯量系统的，相比于pid双环控制器，这套滑模控制器需要整定的参数非常少：① c滑模相平面斜率 ② epsilon滑模等速趋近参数 ③ k指数趋近参数。但它也有明显的缺点，一旦参数整定得不好，那么就会非常非常得抖，抖震几乎是滑模控制器的一大特性，建议是在结果输出的时候加上滤波。
 
 <figure>
     <img src="26EagleHeroTest.png" alt="26英雄实测" style="width: 1000px; display: block; margin: 0 auto;">
@@ -16,20 +16,71 @@
 </figure>
 简单来说，滑模控制就是人为设计一条在系统状态空间中的曲线————滑模面，通过趋近律迫使系统状态趋近于滑模面，再让系统状态沿着滑模面滑向期望点（一般为原点），从而达到控制系统的目的。
 
-## 使用方法（供参考）
+## How to use（供参考）
+### 创建模型和趋近率（可选）
+相比上一个版本，这一版代码不再将趋近率作为Smc的子类，同时增加了模型的拓展接口。这让模型和趋近率的选择更加直观，也方便了在一些特殊场景中的定制化需求。以下是创建示例：
+
+在SmcModel.hpp中，你可以定义自己的模型类，并实现模型求解函数uFromSurfaceRate()和滑模面选取函数surface()。
+```cpp
+// 创建模型类
+class SmcModel {
+public:
+    // 模型参数
+    SmcModel(float _j, float _c) : J_(_j), c_(_c) {}
+
+    // 滑模面选取（s = ?）
+    float surface(float _e, float _eDot) const { return (c_ * _e) + _eDot; }
+
+    // 模型求解（u = ?）
+    float uFromSurfaceRate(float _eDot, float _sDot) const { return J_ * ((c_ * _eDot) - _sDot); }
+
+private:
+    float J_;
+    float c_;
+};
+```
+在ReachingLaw.hpp中，你可以定义自己的趋近律类，并实现趋近律求解函数sDotFromSurfaceRate()。
+```cpp
+// 创建趋近律类
+class ReachingLaw final {
+public:
+    // 趋近律参数
+    ReachingLaw(float _epsilon) : epsilon(_epsilon) {}
+
+    // 趋近律设计（sDot = ?）
+    float operator()(float _s) const { return -epsilon * sigmoid(_s); }
+
+private:
+    float epsilon;
+};
+```
+
 ### 实例化加初始化
 ```cpp
-// <ReachingSmc>选择需要的趋近律子类 <c>相平面斜率 <ε>等速趋近参数 <k>指数趋近参数 <α>幂次趋近参数 <dt>采样周期
-static SMC::<ReachSmc> yawSmcCtrl(<c>0.1f, <ε>0.2f, <k>0.1f, <dt>1.f / 1000.f);
+// <SmcModel>：选择模型，<ReachingLaw>：选择趋近律，<dt>：时间分度；根据选择的模型和趋近律，填入合适的参数
+Smc className(<SmcModel>(<>, <>), <ReachingLaw>(<>, <>, <>), <dt>);
+例如：Smc yawSmcCtrl(DoubleIntegratorModel(1.f, 0.1f), CompositeReach(0.1f, 0.5f, 0.1f), 1.f / 1000.f);
 ```
 
 ### 创建控制函数
 ```cpp
 void Standard::yawImuSmcCtrl()
 {
-    float yawSmcTorq = yawSmcCtrl.smcSimplePosCalc(PINYMOTOR::getMinorArc(cmdImuYaw_, yawState_.pos));
+    smcYawPosRef = cmdImuYaw_;
+    smcYawPosCur = yawState_.pos;
+    float yawSmcTorq = yawSmcCtrl.simplePosCalc(PINYMOTOR::getMinorArc(cmdImuYaw_, yawState_.pos));
     yaw()->cmdTorq(imuLpf[1].process(yawSmcTorq));
 }
+```
+
+## 模型选择
+### 双积分模型
+```math
+J*\ddot{x} = u
+```
+### 阻尼惯性模型
+```math
+\ddot{x} = a\dot{x} + bu + d(t)
 ```
 
 ## 趋近律选择
@@ -56,7 +107,7 @@ void Standard::yawImuSmcCtrl()
 
 注：ε一定大于0，k、α一定大于等于0，应该不需要我写防呆设计吧？
 
-## 参数详解
+## 趋近率各参数详解
 < c > : 滑模面斜率，c越大，滑模面越陡峭，滑动模态下误差收敛趋近滑模面越快；c越小，滑模面越平缓，滑动模态下误差收敛趋近滑模面越慢。
 
 < ε > : 等速趋近参数，ε越大，模态趋近滑模面速度越快；ε越小，模态趋近滑模面速度越慢。ε趋近滑模面的速度与到滑模面的距离无关。值得注意的是，ε是导致滑模抖震的最主要原因，因此如何权衡ε的大小值得花点时间。
@@ -69,7 +120,7 @@ void Standard::yawImuSmcCtrl()
 
 ## 李雅普诺夫函数
 ```cpp
-float lyapunovFcn() { return s * sDot; }
+float lyapunovFcn() const { return powf(s_, 2.f) / 2.f; }
 ```
 可以在调试过程中观察李雅普诺夫函数的变化情况，以判断系统是否稳定。
 

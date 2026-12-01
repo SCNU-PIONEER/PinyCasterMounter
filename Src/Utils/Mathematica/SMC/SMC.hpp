@@ -1,82 +1,92 @@
 #pragma once
 
-#include <cmath>
-#include <cstring>
+#include "ReachingLaw.hpp"
+#include "SmcModel.hpp"
+#include "../Extensions/Motor/Utils/MotorCommonMacros.hpp"
+#include <utility>
 
 namespace SMC {
 
-class Smc {
-public:
-    Smc(float _c, float _dt);
-    virtual ~Smc() = default;
-
-    float smcSimplePosCalc(float _posErr);
-
-    virtual float reachingLaw(float _s);
-
-    float lyapunovFcn() { return s * sDot; }
-
-protected:
-    float c;
-    float dt;
-    float err1;
-    float err2;
-    float s;
-    float sDot;
-    float u;
-    float sigmoid(float _s, float _m = 10.f) { return 2.f * ((1.f / (1.f + expf(-_m * _s))) - 0.5f); }
+template <class T> concept ModelLike = requires(const T &_m, float _e, float _eDot, float _sDot)
+{
+    { _m.surface(_e, _eDot) }->std::convertible_to<float>;
+    { _m.uFromSurfaceRate(_eDot, _sDot) }->std::convertible_to<float>;
 };
 
-class ConstantReachSmc final : public Smc {
+template <class TModel, class TLaw> requires ModelLike<TModel> &&ReachingLawLike<TLaw> class Smc final {
 public:
-    ConstantReachSmc(float _c, float _epsilon, float _dt);
-    ~ConstantReachSmc() = default;
+    Smc(TModel _model, TLaw _law, float _dt) : model_(_model), law_(_law), dt_(_dt) {}
 
-    float reachingLaw(float _s) override { return -epsilon * sigmoid(_s); };
-
-private:
-    float epsilon;
-};
-
-class ExponReachSmc final : public Smc {
-public:
-    ExponReachSmc(float _c, float _epsilon, float _k, float _dt);
-    ~ExponReachSmc() = default;
-
-    float reachingLaw(float _s) override { return -(epsilon * sigmoid(_s)) - (k * _s); };
-
-private:
-    float epsilon;
-    float k;
-};
-
-class PowerReachSmc final : public Smc {
-public:
-    PowerReachSmc(float _c, float _epsilon, float _alpha, float _dt);
-    ~PowerReachSmc() = default;
-
-    float reachingLaw(float _s) override { return -epsilon * powf(fabsf(_s), alpha) * sigmoid(_s); };
-
-private:
-    float epsilon;
-    float alpha; // 0 < alpha < 1
-};
-
-class CompositeReachSmc final : public Smc {
-public:
-    CompositeReachSmc(float _c, float _epsilon, float _alpha, float _k, float _dt);
-    ~CompositeReachSmc() = default;
-
-    float reachingLaw(float _s) override
+    float simplePosCalc(float _posErr)
     {
-        float power = alpha == 0 ? 1 : powf(fabsf(_s), alpha);
-        return (-epsilon * power * sigmoid(_s)) - (k * _s);
-    };
+        float ePrev = std::exchange(e_, _posErr);
+        eDot_ = (e_ - ePrev) / dt_;
+        s_ = model_.surface(e_, eDot_);
+        sDot_ = law_(s_);
+        u_ = model_.uFromSurfaceRate(eDot_, sDot_);
+
+        return u_;
+    }
+
+    float posVelCalc(float _posErr, float _velErr)
+    {
+        e_ = _posErr;
+        eDot_ = _velErr;
+        s_ = model_.surface(e_, eDot_);
+        sDot_ = law_(s_);
+        u_ = model_.uFromSurfaceRate(eDot_, sDot_);
+
+        return u_;
+    }
+
+    float posVelCalc(float _posRef, float _pos, float _velRef, float _vel)
+    {
+        e_ = _posRef - _pos;
+        eDot_ = _velRef - _vel;
+        s_ = model_.surface(e_, eDot_);
+        sDot_ = law_(s_);
+        u_ = model_.uFromSurfaceRate(eDot_, sDot_);
+
+        return u_;
+    }
+
+    float posVelGravityCompCalc(float _posRef, float _pos, float _velRef, float _vel, float _gravity)
+    {
+        e_ = PINYMOTOR::getMinorArc(_posRef, _pos);
+        eDot_ = _velRef - _vel;
+        s_ = model_.surface(e_, eDot_);
+        sDot_ = law_(s_);
+        u_ = model_.uFromSurfaceRate(eDot_, sDot_) + (_gravity * cosf(_pos));
+
+        return u_;
+    }
+
+    // float smcModelBaseCalc(float _refDdot, float _refDot, float _ref, float _pos, float _vel, float _dist)
+    // {
+    //     e_ = _pos - _ref;
+    //     eDot_ = _vel - _refDot;
+    //     s_ = model_.surface(e_, eDot_);
+
+    //     float gain = (b0 > 1e-6f) ? b0 : 1e-6f;
+    //     float iEq = (_refDdot - (c * eDot_) + (damp * _vel) - _dist) / gain;
+    //     float sDot = law_(s_);
+
+    //     iSw = sDot / gain;
+    //     return iEq + iSw;
+    // }
+
+    float lyapunovFcn() const { return powf(s_, 2.f) / 2.f; }
 
 private:
-    float epsilon;
-    float alpha; // 0 <= alpha < 1
-    float k;
+    TModel model_;
+    TLaw law_;
+    float dt_;
+    float e_ = 0.f;
+    float eDot_ = 0.f;
+    float ePrev_ = 0.f;
+    float s_ = 0.f;
+    float sDot_ = 0.f;
+    float u_ = 0.f;
 };
 
 } // namespace SMC
