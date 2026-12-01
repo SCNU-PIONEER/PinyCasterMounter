@@ -6,20 +6,20 @@
 #include <numbers>
 Steer::Steer()
 {
-    vtSteerPwm.start();
-    scopeSteerPwm.start();
+    frontSteerPwm.start();
+    rearSteerPwm.start();
 }
 
 void Steer::setFrontSteerAng(uint8_t _steerAng)
 {
-    float realAng = static_cast<float>(_steerAng) * 2.87f / PI;
-    float ccrValue = 500 + ((realAng / 90) * 1000);
-    vtSteerPwm.setDutyCycle(static_cast<uint32_t>(ccrValue));
+    float realAng = static_cast<float>(_steerAng) * FRONT_CORRECTION;
+    float ccrValue = 500 + ((realAng / PI) * 2000);
+    frontSteerPwm.setDutyCycle(static_cast<uint32_t>(ccrValue));
 }
 
 void Steer::setRearSteerAng(uint8_t _steerAng)
 {
-    float realAng = static_cast<float>(_steerAng) * 3.f / PI;
-    float ccrValue = 500 + ((realAng / 180) * 2000);
-    scopeSteerPwm.setDutyCycle(static_cast<uint32_t>(ccrValue));
+    float realAng = static_cast<float>(_steerAng) * REAR_CORRECTION;
+    float ccrValue = 500 + ((realAng / PI) * 2000);
+    rearSteerPwm.setDutyCycle(static_cast<uint32_t>(ccrValue));
 }

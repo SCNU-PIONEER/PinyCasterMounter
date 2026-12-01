@@ -5,6 +5,7 @@
 #endif
 
 #include "Cmd.hpp"
+#include "Mounter.hpp"
 #include "Test/TestModule.hpp"
 #include "Bsp.hpp"
 #include "Lazy.hpp"
@@ -31,6 +32,10 @@ Lazy<INS_SYS::INS> ins;
 //---------------------------------------------------------------------------------------------------
 
 Lazy<Cmd> cmd;
+
+#if APP_USE_MOUNTER
+Lazy<MOUNTER::Mounter> mounter;
+#endif
 
 //---------------------------------------------------------------------------------------------------
 
@@ -64,6 +69,11 @@ void AppManager::initApp()
 #if APP_USE_DAEMONS
     Daemons::instance().init();
     schedule([]() { Daemons::instance().update(); });
+#endif
+
+#if APP_USE_MOUNTER
+    mounter.init();
+    schedule([]() { mounter->update(cmd->getMsgBus()); });
 #endif
 
 #if APP_USE_TEST

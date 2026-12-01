@@ -8,10 +8,18 @@ class StopState final : public FSMState<FSMState_e> {
 public:
     StopState(Mounter *_mounter) : FSMState<FSMState_e>(FSMState_e::STOP), mounter_(_mounter) {};
 
-    void enter() override {};
-    void run() override {};
+    void enter() override { mounter_->stop(); };
+    void run() override { mounter_->stop(); };
     void exit() override {};
-    FSMState_e checkChange() final { return FSMState_e::STOP; };
+    FSMState_e checkChange() final
+    {
+        if (!mounter_->isLaunched()) {
+            mounter_->launch();
+            return FSMState_e::DOWN;
+        } else {
+            return FSMState_e::STOP;
+        }
+    };
 
 private:
     Mounter *mounter_;
