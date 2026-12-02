@@ -9,12 +9,23 @@ class UpState final : public FSMState<FSMState_e> {
 public:
     UpState(Mounter *_mounter) : FSMState<FSMState_e>(FSMState_e::UP), mounter_(_mounter) {};
 
-    void enter() override { mounter_->enter(); };
+    void enter() override
+    {
+        mounter_->enter();
+        lastTick = xTaskGetTickCount();
+        LOG::info("Mounter Up ", "enter");
+    };
     void run() override
     {
-        arrived = mounter_->motorCtrl(Mounter::MOTOR_DISASSEMBLE_ANGLE, Mounter::MOTOR_SPEED_LIMIT);
+        if (xTaskGetTickCount() - lastTick >= pdMS_TO_TICKS(10000))
+            arrived = mounter_->motorCtrl(Mounter::MOTOR_DISASSEMBLE_ANGLE, Mounter::MOTOR_SPEED_LIMIT);
+        LOG::info("Mounter Up ", "run");
     };
-    void exit() override { mounter_->steerBack(); };
+    void exit() override
+    {
+        mounter_->steerBack();
+        LOG::info("Mounter Up ", "exit");
+    };
     FSMState_e checkChange() final
     {
         if (arrived)
@@ -29,6 +40,7 @@ private:
     static constexpr float STALL_TORQUE = 5.f;
 
     Mounter *mounter_;
+    TickType_t lastTick = 0;
     bool arrived = false;
 };
 

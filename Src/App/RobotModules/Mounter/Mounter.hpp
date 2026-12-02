@@ -3,6 +3,7 @@
 #include "FSMState.hpp"
 #include "IMotor.hpp"
 #include "Steer.hpp"
+#include "StmLog.hpp"
 
 #include "PidBasic.hpp"
 #include "SMC.hpp"
@@ -28,11 +29,11 @@ struct MounterSmcCtrl_s {
 
 class Mounter {
 public:
-    static constexpr float MOTOR_ASSEMBLE_ANGLE = 1.f;
+    static constexpr float MOTOR_ASSEMBLE_ANGLE = 3.f;
     static constexpr float MOTOR_SPEED_LIMIT = 1.f;
     static constexpr float MOTOR_DISASSEMBLE_ANGLE = 0.f;
     static constexpr float GRAVITY_COMPESATION = 0.5f;
-    static constexpr float MOTOR_DEADBAND = 0.001f;
+    static constexpr float MOTOR_DEADBAND = 0.01f;
 
     Mounter();
 

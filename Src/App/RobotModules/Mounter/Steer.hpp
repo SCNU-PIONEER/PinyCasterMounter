@@ -14,6 +14,6 @@ private:
     static constexpr float FRONT_CORRECTION = 2.87f / PI; // 等比缩放
     static constexpr float REAR_CORRECTION = 3.f / PI;
 
-    Pwm frontSteerPwm{ &htim1, TIM_CHANNEL_3 };
-    Pwm rearSteerPwm{ &htim1, TIM_CHANNEL_1 };
+    Pwm frontSteerPwm{ &htim1, TIM_CHANNEL_2 }; // PE11
+    Pwm rearSteerPwm{ &htim1, TIM_CHANNEL_4 };  // PE14
 };
