@@ -17,7 +17,7 @@ menu "extension config"
 
     config EXTENSION_MOTOR
     bool "motor driver"
-    default n
+    default y
 
     select USE_MATHEMATICA_CRC
 

@@ -39,7 +39,7 @@ menu "mathematica config"
 
     config USE_MATHEMATICA_PID
         bool "PID"
-        default n
+        default y
 
     config USE_MATHEMATICA_RAMP
         bool "Ramp"
@@ -55,7 +55,7 @@ menu "mathematica config"
 
     config USE_MATHEMATICA_SMC
         bool "SMC"
-        default n
+        default y
 
     config USE_MATHEMATICA_SMOOTH
         bool "Smooth"

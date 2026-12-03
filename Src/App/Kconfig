@@ -14,7 +14,7 @@ menu "app config"
 
     config APP_USE_MOUNTER
     bool "mounter"
-    default n
+    default y
 
     source "Src/App/RobotModules/Mounter/Kconfig"
 

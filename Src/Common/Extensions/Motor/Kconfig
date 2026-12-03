@@ -30,7 +30,7 @@ menu "Motor Drivers"
 
     config MOTOR_DAMIAO
         bool "DAMIAO motors"
-        default n
+        default y
     menu "DAMIAO config"
         depends on MOTOR_DAMIAO
         config MOTOR_DM10010L
@@ -47,7 +47,7 @@ menu "Motor Drivers"
             default n
         config MOTOR_DM4340
             bool "DM4340"
-            default n
+            default y
         config MOTOR_DM6006
             bool "DM6006"
             default n
